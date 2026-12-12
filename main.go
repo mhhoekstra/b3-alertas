@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"flag"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -9,6 +10,9 @@ import (
 	"strings"
 	"time"
 	_ "time/tzdata"
+
+	"github.com/mhhoekstra/b3-alertas/internal/filter"
+	"github.com/mhhoekstra/b3-alertas/internal/notify"
 )
 
 const baseURL = "https://sistemasweb.b3.com.br/PlantaoNoticias/Noticias/ListarTitulosNoticias"
@@ -62,17 +66,57 @@ func main() {
 		fmt.Fprintln(os.Stderr, "erro carregando fuso:", err)
 		os.Exit(1)
 	}
-	today := time.Now().In(loc)
+	dateArg := flag.String("date", "", "use this date instead of the current day")
+	flag.Parse()
 
-	news, err := fetchNews(today)
+	var effectiveDate time.Time = time.Now().In(loc)
+
+	if *dateArg != "" {
+		t, err := time.Parse("2006-01-02", *dateArg)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "erro:", err)
+			os.Exit(1)
+		}
+		effectiveDate = t
+	}
+
+	news, err := fetchNews(effectiveDate)
 
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "erro:", err)
 		os.Exit(1)
 	}
 
-	fmt.Printf("%d notícias em %s\n\n", len(news), today.Format("02/01/2006"))
+	codes := []string{
+		"PETR", "PRIO", "BRAV", "RECV", "JHSF", "BBDC", "PINE", "CPTS",
+		"CPTI", "KIVO", "VCRI", "BCRI", "BGIP", "WIZC", "CACR", "URPR",
+		"IBCR",
+	}
+
+	flt, err := filter.New(codes)
+
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "erro no filtro:", err)
+		os.Exit(1)
+	}
+
+	topic := os.Getenv("NTFY_TOPIC")
+
+	if topic == "" {
+		fmt.Fprintln(os.Stderr, "defina NTFY_TOPIC")
+		os.Exit(1)
+	}
+
+	notifier := notify.NewNtfy(topic)
+
+	fmt.Printf("%d notícias em %s\n\n", len(news), effectiveDate.Format("02/01/2006"))
 	for _, n := range news {
-		fmt.Printf("[%d] %s | %s\n", n.ID, n.DateTime, n.Headline)
+		if code, ok := flt.Match(n.Headline); ok {
+			if err := notifier.Send(code, n.Headline); err != nil {
+				fmt.Fprintln(os.Stderr, "erro no push:", err)
+				continue
+			}
+			fmt.Printf("✅ [%s] %s | %s\n", code, n.DateTime, n.Headline)
+		}
 	}
 }
