@@ -13,6 +13,7 @@ import (
 
 	"github.com/mhhoekstra/b3-alertas/internal/filter"
 	"github.com/mhhoekstra/b3-alertas/internal/notify"
+	"github.com/mhhoekstra/b3-alertas/internal/store"
 )
 
 const baseURL = "https://sistemasweb.b3.com.br/PlantaoNoticias/Noticias/ListarTitulosNoticias"
@@ -66,15 +67,17 @@ func main() {
 		fmt.Fprintln(os.Stderr, "erro carregando fuso:", err)
 		os.Exit(1)
 	}
+
 	dateArg := flag.String("date", "", "use this date instead of the current day")
+	dbPath := flag.String("db", "b3-alertas.db", "caminho do banco SQLite")
 	flag.Parse()
 
 	var effectiveDate time.Time = time.Now().In(loc)
 
 	if *dateArg != "" {
-		t, err := time.Parse("2006-01-02", *dateArg)
+		t, err := time.ParseInLocation("2006-01-02", *dateArg, loc)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "erro:", err)
+			fmt.Fprintf(os.Stderr, "erro: %v\n", err)
 			os.Exit(1)
 		}
 		effectiveDate = t
@@ -83,7 +86,7 @@ func main() {
 	news, err := fetchNews(effectiveDate)
 
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "erro:", err)
+		fmt.Fprintf(os.Stderr, "erro: %v\n", err)
 		os.Exit(1)
 	}
 
@@ -107,15 +110,42 @@ func main() {
 		os.Exit(1)
 	}
 
+	st, err := store.New(*dbPath)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "erro: %v\n", err)
+		os.Exit(1)
+	}
+	defer st.Close()
+
 	notifier := notify.NewNtfy(topic)
 
 	fmt.Printf("%d notícias em %s\n\n", len(news), effectiveDate.Format("02/01/2006"))
+
 	for _, n := range news {
 		if code, ok := flt.Match(n.Headline); ok {
+			sent, err := st.Exists(n.ID)
+
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "erro: %v\n", err)
+				continue
+			}
+
+			if sent {
+				continue
+			}
+
 			if err := notifier.Send(code, n.Headline); err != nil {
 				fmt.Fprintln(os.Stderr, "erro no push:", err)
 				continue
 			}
+
+			err = st.MarkSent(n.ID, code, n.Headline, n.DateTime)
+
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "erro: %v\n", err)
+				continue
+			}
+
 			fmt.Printf("✅ [%s] %s | %s\n", code, n.DateTime, n.Headline)
 		}
 	}
