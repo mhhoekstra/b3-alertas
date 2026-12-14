@@ -1,0 +1,33 @@
+name: Run Alerts
+
+on:
+  schedule:
+    - cron: '*/15 11-22 * * 1-5'
+  workflow_dispatch:
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      - name: Instalar Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Restaurar e salvar banco SQLite
+        uses: actions/cache@v4
+        with:
+          path: b3-alertas.db
+          key: b3-db-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+              b3-db-
+
+      - name: Executar coletor de alertas
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          B3_CODES: ${{ secrets.B3_CODES }}
+        run: go run .
