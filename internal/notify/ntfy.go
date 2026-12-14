@@ -23,12 +23,15 @@ func NewNtfy(topic string) *Ntfy {
 	}
 }
 
-func (n *Ntfy) Send(title, message string) error {
+func (n *Ntfy) Send(title, message, clickURL string) error {
 	req, err := http.NewRequest(http.MethodPost, n.baseURL+"/"+n.topic, strings.NewReader(message))
 	if err != nil {
 		return fmt.Errorf("criando requisição: %w", err)
 	}
 	req.Header.Set("Title", title)
+	if clickURL != "" {
+		req.Header.Set("Click", clickURL)
+	}
 
 	resp, err := n.client.Do(req)
 	if err != nil {

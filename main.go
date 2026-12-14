@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 	_ "time/tzdata"
@@ -29,6 +30,14 @@ type News struct {
 	AgencyID int    `json:"IdAgencia"`
 	DateTime string `json:"dateTime"`
 	Headline string `json:"headline"`
+}
+
+func newsURL(n News) string {
+	q := url.Values{}
+	q.Set("idNoticia", strconv.FormatInt(n.ID, 10))
+	q.Set("agencia", strconv.Itoa(n.AgencyID))
+	q.Set("dataNoticia", n.DateTime)
+	return "https://sistemasweb.b3.com.br/PlantaoNoticias/Noticias/Detail?" + strings.ReplaceAll(q.Encode(), "+", "%20")
 }
 
 func fetchNews(day time.Time) ([]News, error) {
@@ -137,7 +146,7 @@ func main() {
 				continue
 			}
 
-			if err := notifier.Send(code, n.Headline); err != nil {
+			if err := notifier.Send(code, n.Headline, newsURL(n)); err != nil {
 				fmt.Fprintln(os.Stderr, "erro no push:", err)
 				continue
 			}

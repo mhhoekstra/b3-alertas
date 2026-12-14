@@ -22,6 +22,10 @@ func TestSendOK(t *testing.T) {
 				t.Error("Title diferente do esperado")
 			}
 
+			if r.Header.Get("Click") != "Meu Click" {
+				t.Error("Click diferente do esperado")
+			}
+
 			body, _ := io.ReadAll(r.Body)
 			if string(body) != "Meu body" {
 				t.Error("Body diferente do esperado")
@@ -32,7 +36,7 @@ func TestSendOK(t *testing.T) {
 
 	n := &Ntfy{baseURL: srv.URL, topic: "meu-topico", client: srv.Client()}
 
-	err := n.Send("Meu Título", "Meu body")
+	err := n.Send("Meu Título", "Meu body", "Meu Click")
 
 	if err != nil {
 		t.Fatal(err)
@@ -49,7 +53,7 @@ func TestSendErro(t *testing.T) {
 
 	n := &Ntfy{baseURL: srv.URL, topic: "meu-topico", client: srv.Client()}
 
-	err := n.Send("Meu Título", "Meu body")
+	err := n.Send("Meu Título", "Meu body", "Meu Click")
 
 	if err == nil {
 		t.Fatal("Era esperado um erro")
