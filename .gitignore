@@ -1,3 +1,4 @@
 b3-alertas
 *.db
 .env
+b3-alertas-*

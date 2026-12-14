@@ -1,0 +1,34 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      - name: Instalar Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Análise estática (go vet)
+        run: go vet ./...
+
+      - name: Rodar testes com detector de race
+        run: go test -race -v ./...
+
+      - name: Build para Linux
+        run: GOOS=linux GOARCH=amd64 go build -o b3-alertas-linux .
+
+      - name: Publicar binário como artefato
+        uses: actions/upload-artifact@v4
+        with:
+          name: b3-alertas-linux
+          path: b3-alertas-linux
