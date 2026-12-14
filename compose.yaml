@@ -1,0 +1,7 @@
+services:
+  b3-alertas:
+    build: .
+    env_file:
+      - .env
+    volumes:
+      - ./data:/data

@@ -1,0 +1,6 @@
+b3-alertas
+*.db
+.env
+.git
+b3-alertas-*
+data/

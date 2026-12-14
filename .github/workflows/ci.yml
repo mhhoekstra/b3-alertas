@@ -32,3 +32,6 @@ jobs:
         with:
           name: b3-alertas-linux
           path: b3-alertas-linux
+
+      - name: Build da imagem Docker
+        run: docker build -t b3-alertas .

@@ -18,6 +18,8 @@ import (
 
 const baseURL = "https://sistemasweb.b3.com.br/PlantaoNoticias/Noticias/ListarTitulosNoticias"
 
+const defaultCodes = "PETR,PRIO,BRAV,RECV,JHSF,BBDC,PINE,CPTS,CPTI,KIVO,VCRI,BCRI,BGIP,WIZC,CACR,URPR,IBCR"
+
 type newsWrapper struct {
 	NwsMsg News `json:"NwsMsg"`
 }
@@ -70,7 +72,14 @@ func main() {
 
 	dateArg := flag.String("date", "", "use this date instead of the current day")
 	dbPath := flag.String("db", "b3-alertas.db", "caminho do banco SQLite")
+	codesArg := flag.String("codes", os.Getenv("B3_CODES"), "códigos separados por vírgula")
 	flag.Parse()
+
+	rawCodes := *codesArg
+	if rawCodes == "" {
+		rawCodes = defaultCodes
+	}
+	codes := strings.Split(rawCodes, ",")
 
 	var effectiveDate time.Time = time.Now().In(loc)
 
@@ -88,12 +97,6 @@ func main() {
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "erro: %v\n", err)
 		os.Exit(1)
-	}
-
-	codes := []string{
-		"PETR", "PRIO", "BRAV", "RECV", "JHSF", "BBDC", "PINE", "CPTS",
-		"CPTI", "KIVO", "VCRI", "BCRI", "BGIP", "WIZC", "CACR", "URPR",
-		"IBCR",
 	}
 
 	flt, err := filter.New(codes)
