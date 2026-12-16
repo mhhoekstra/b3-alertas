@@ -1,5 +1,6 @@
 services:
   b3-alertas:
+    image: ghcr.io/mhhoekstra/b3-alertas:latest
     build: .
     env_file:
       - .env
